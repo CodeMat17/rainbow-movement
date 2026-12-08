@@ -77,16 +77,7 @@ export function timeAgo(ms: number) {
   return "just now"
 }
 
-export function slugify(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 96)
-    .replace(/-+$/, "")
-}
+export { slugify } from "@/convex/lib/slug"
 
 /** Only allow same-site dashboard paths as post-login destinations (no open redirects). */
 export function safeNext(next: string | null | undefined) {
@@ -98,3 +89,11 @@ export function safeNext(next: string | null | undefined) {
     return "/admin"
   }
 }
+
+/** "YYYY-MM-DD" <-> local Date, without timezone shifts. */
+export const isoToDate = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number)
+  return y && m && d ? new Date(y, m - 1, d) : undefined
+}
+export const dateToIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`

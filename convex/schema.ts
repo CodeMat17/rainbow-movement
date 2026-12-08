@@ -93,7 +93,10 @@ export default defineSchema({
     excerpt: v.string(),
     category: postCategory,
     date: v.string(),
-    body: v.array(postSection),
+    /** Legacy plain-text body. New and re-saved posts use `content` instead. */
+    body: v.optional(v.array(postSection)),
+    /** Sanitised rich text: Tiptap JSON, stringified. See convex/lib/richtext.ts. */
+    content: v.optional(v.string()),
     coverId: v.optional(v.id("media")),
     status: v.union(v.literal("draft"), v.literal("published")),
     updatedAt: v.number(),

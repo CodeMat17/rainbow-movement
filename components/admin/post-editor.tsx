@@ -2,36 +2,47 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery } from "convex/react"
-import { ArrowLeftIcon, ArrowDownIcon, ArrowUpIcon, EyeIcon, Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import { ArrowLeftIcon, CalendarIcon, EyeIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { richPlainText, wordCount } from "@/convex/lib/richtext"
 import { ImageField } from "@/components/admin/media"
-import { slugify, useRun, useUnsavedGuard } from "@/components/admin/lib"
+import { dateToIso as toIso, isoToDate as toDate, slugify, useRun, useUnsavedGuard } from "@/components/admin/lib"
+import { RichTextEditor } from "@/components/admin/rich-text-editor"
 import { ConfirmButton, EmptyState, ListSkeleton, Panel, TextField } from "@/components/admin/ui"
+import { RichText } from "@/components/site/rich-text"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Calendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
-import type { Img, PostCategory } from "@/lib/cms-types"
+import type { Img, PostCategory, RichDoc } from "@/lib/cms-types"
 import { formatDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const categories: PostCategory[] = ["Announcement", "Press", "Town hall", "Interface"]
 
-type Section = { heading: string; text: string }
 type Form = {
   title: string
   slug: string
   excerpt: string
   category: PostCategory
   date: string
-  sections: Section[]
+  content: RichDoc
   coverId?: Id<"media">
   cover?: Img
   published: boolean
+}
+
+function useDebounced<T>(value: T, ms = 350) {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return v
 }
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" })
@@ -58,12 +69,12 @@ export function PostEditor() {
         excerpt: post.excerpt,
         category: post.category,
         date: post.date,
-        sections: post.body.map((s) => ({ heading: s.heading ?? "", text: s.paragraphs.join("\n\n") })),
+        content: post.content,
         coverId: post.coverId,
         cover: post.cover,
         published: post.status === "published",
       }
-    : { title: "", slug: "", excerpt: "", category: "Announcement", date: today(), sections: [{ heading: "", text: "" }], published: false }
+    : { title: "", slug: "", excerpt: "", category: "Announcement", date: today(), content: { type: "doc", content: [] }, published: false }
 
   return <Editor key={post?._id ?? "new"} id={post?._id} initial={initial} />
 }
@@ -75,28 +86,28 @@ function Editor({ id, initial }: { id?: Id<"posts">; initial: Form }) {
   const remove = useMutation(api.posts.remove)
   const run = useRun()
   const [f, setF] = useState<Form>(initial)
-  const [slugTouched, setSlugTouched] = useState(Boolean(id))
+  const [dateOpen, setDateOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [preview, setPreview] = useState(false)
+
+  const debouncedTitle = useDebounced(f.title.trim())
+  const check = useQuery(api.posts.checkTitle, debouncedTitle ? { title: debouncedTitle, id } : "skip")
+  const titleError = check && debouncedTitle === f.title.trim() ? check.error : null
+  const checking = Boolean(f.title.trim()) && (debouncedTitle !== f.title.trim() || check === undefined)
 
   const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(initial), [f, initial])
   useUnsavedGuard(dirty)
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }))
-  const setSection = (i: number, patch: Partial<Section>) => set("sections", f.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)))
 
   const payload = () => ({
     title: f.title,
-    slug: f.slug,
     excerpt: f.excerpt,
     category: f.category,
     date: f.date,
     coverId: f.coverId,
     status: f.published ? ("published" as const) : ("draft" as const),
-    body: f.sections.map((s) => ({
-      heading: s.heading.trim() || undefined,
-      paragraphs: s.text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
-    })),
+    content: JSON.stringify(f.content),
   })
 
   async function save() {
@@ -110,7 +121,8 @@ function Editor({ id, initial }: { id?: Id<"posts">; initial: Form }) {
     setSaving(false)
   }
 
-  const words = f.sections.reduce((n, s) => n + (s.text.trim() ? s.text.trim().split(/\s+/).length : 0), 0)
+  const words = useMemo(() => wordCount(f.content), [f.content])
+  const emptyBody = useMemo(() => !richPlainText(f.content).trim(), [f.content])
 
   return (
     <>
@@ -134,7 +146,7 @@ function Editor({ id, initial }: { id?: Id<"posts">; initial: Form }) {
               <Trash2Icon /> Delete
             </ConfirmButton>
           )}
-          <Button type="button" size="sm" onClick={save} disabled={saving || (!dirty && !!id)} className="min-w-24">
+          <Button type="button" size="sm" onClick={save} disabled={saving || (!dirty && !!id) || !!titleError || checking || (f.published && emptyBody)} className="min-w-24">
             {saving && <Loader2Icon className="animate-spin" />}
             {f.published ? (id && initial.published ? "Update" : "Publish") : "Save draft"}
           </Button>
@@ -148,14 +160,7 @@ function Editor({ id, initial }: { id?: Id<"posts">; initial: Form }) {
           </p>
           <h1 className="text-[clamp(2rem,1.5rem+2vw,3.2rem)] leading-[1.05] tracking-[-0.035em]">{f.title || "Untitled"}</h1>
           <p className="type-lede text-muted-foreground">{f.excerpt}</p>
-          {f.sections.map((s, i) => (
-            <section key={i} className="space-y-4">
-              {s.heading && <h2 className="type-title">{s.heading}</h2>}
-              {s.text.split(/\n\s*\n/).filter((p) => p.trim()).map((p, j) => (
-                <p key={j} className="text-[1.05rem] leading-[1.8] whitespace-pre-line text-foreground/80">{p.trim()}</p>
-              ))}
-            </section>
-          ))}
+          <RichText doc={f.content} className="text-[1.05rem]" />
         </article>
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
@@ -167,40 +172,24 @@ function Editor({ id, initial }: { id?: Id<"posts">; initial: Form }) {
                   required
                   value={f.title}
                   max={160}
-                  onChange={(v) => setF((p) => ({ ...p, title: v, slug: slugTouched ? p.slug : slugify(v) }))}
+                  onChange={(v) => setF((p) => ({ ...p, title: v, slug: slugify(v) }))}
+                  inputProps={titleError ? { "aria-invalid": true } : undefined}
+                  hint={titleError ? <span className="text-destructive">{titleError}</span> : undefined}
                 />
                 <TextField label="Excerpt" required multiline rows={3} value={f.excerpt} max={400} onChange={(v) => set("excerpt", v)} hint="Shown on the news page, in search results and when shared on WhatsApp." />
               </div>
             </Panel>
 
-            <Panel title="Body" description={`${words} words · Separate paragraphs with a blank line.`}>
-              <div className="space-y-4">
-                {f.sections.map((s, i) => (
-                  <div key={i} className="rounded-xl border bg-background p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Section {i + 1}</span>
-                      <div className="flex gap-0.5">
-                        <Button type="button" variant="ghost" size="icon-sm" aria-label="Move up" disabled={i === 0} onClick={() => { const n = [...f.sections]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; set("sections", n) }}>
-                          <ArrowUpIcon />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon-sm" aria-label="Move down" disabled={i === f.sections.length - 1} onClick={() => { const n = [...f.sections]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; set("sections", n) }}>
-                          <ArrowDownIcon />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove section" className="text-destructive hover:text-destructive" disabled={f.sections.length === 1} onClick={() => set("sections", f.sections.filter((_, j) => j !== i))}>
-                          <Trash2Icon />
-                        </Button>
-                      </div>
-                    </div>
-                    <Input placeholder="Heading (optional)" value={s.heading} maxLength={140} onChange={(e) => setSection(i, { heading: e.target.value })} className="mb-2 h-10 bg-background font-semibold" aria-label={`Section ${i + 1} heading`} />
-                    <Textarea placeholder="Write here…" rows={8} value={s.text} onChange={(e) => setSection(i, { text: e.target.value })} className="min-h-0 resize-y bg-background leading-relaxed" aria-label={`Section ${i + 1} text`} />
-                  </div>
-                ))}
-                {f.sections.length < 40 && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => set("sections", [...f.sections, { heading: "", text: "" }])}>
-                    <PlusIcon /> Add section
-                  </Button>
-                )}
-              </div>
+            <Panel
+              title="Body"
+              description={
+                <>
+                  {words} words · Paste from Word or Google Docs keeps headings, lists, bold and links — everything else is stripped.
+                  {f.published && emptyBody && <span className="block text-destructive">Write the post body before publishing.</span>}
+                </>
+              }
+            >
+              <RichTextEditor value={f.content} onChange={(doc) => set("content", doc)} />
             </Panel>
           </div>
 
@@ -216,7 +205,35 @@ function Editor({ id, initial }: { id?: Id<"posts">; initial: Form }) {
                   </span>
                   <Switch checked={f.published} onCheckedChange={(v) => set("published", v)} />
                 </label>
-                <TextField label="Date" type="date" value={f.date} onChange={(v) => set("date", v)} />
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">Date</p>
+                  <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                    <PopoverTrigger
+                      render={
+                        <Button type="button" variant="outline" className={cn("h-10 w-full justify-start bg-background font-normal", !f.date && "text-muted-foreground")} />
+                      }
+                    >
+                      <CalendarIcon />
+                      {f.date ? formatDate(f.date) : "Pick a date"}
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={toDate(f.date)}
+                        defaultMonth={toDate(f.date)}
+                        onSelect={(d) => {
+                          if (!d) return
+                          set("date", toIso(d))
+                          setDateOpen(false)
+                        }}
+                        className="rounded-lg border"
+                        captionLayout="dropdown"
+                        startMonth={new Date(2000, 0)}
+                        endMonth={new Date(new Date().getFullYear() + 2, 11)}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
                 <div className="space-y-1.5">
                   <p className="text-sm font-medium">Category</p>
                   <Select items={categories.map((c) => ({ value: c, label: c }))} value={f.category} onValueChange={(v) => v && set("category", v as PostCategory)}>
@@ -235,12 +252,14 @@ function Editor({ id, initial }: { id?: Id<"posts">; initial: Form }) {
                 <TextField
                   label="URL slug"
                   value={f.slug}
-                  max={96}
-                  onChange={(v) => {
-                    setSlugTouched(true)
-                    set("slug", v.toLowerCase().replace(/[^a-z0-9-]/g, "-"))
-                  }}
-                  hint={<span className="break-all">/news/{f.slug || "…"}</span>}
+                  onChange={() => {}}
+                  inputProps={{ readOnly: true, tabIndex: -1, className: "h-10 cursor-default bg-muted text-muted-foreground focus-visible:ring-0" }}
+                  hint={
+                    <span className="break-all">
+                      /news/{f.slug || "…"} · Generated from the title
+                      {id && initial.published && f.slug !== initial.slug && <span className="block text-destructive">Changing the title of a published post changes its URL — old links will stop working.</span>}
+                    </span>
+                  }
                 />
               </div>
             </Panel>

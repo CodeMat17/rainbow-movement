@@ -2,6 +2,7 @@ import { v } from "convex/values"
 import { query, type QueryCtx } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
 import type { Img, PostFull, SiteContent } from "../lib/cms-types"
+import { sanitizeRichDoc } from "./lib/richtext"
 
 /*
  * Read-only, unauthenticated queries for the public website.
@@ -128,7 +129,8 @@ export const post = query({
       excerpt: p.excerpt,
       date: p.date,
       category: p.category,
-      body: p.body,
+      // Re-sanitised on the way out too, so nothing outside the allow-list ever reaches the page.
+      ...(p.content ? { content: sanitizeRichDoc(p.content) } : { body: p.body ?? [] }),
       cover: await img(ctx, p.coverId),
     }
     return { seeded, post }

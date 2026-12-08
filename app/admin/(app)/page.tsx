@@ -1,11 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { useMutation, useQuery } from "convex/react"
+import { useQuery } from "convex/react"
 import {
   ArrowRightIcon,
   CalendarDaysIcon,
-  DatabaseIcon,
   ImagesIcon,
   NewspaperIcon,
   PenSquareIcon,
@@ -17,17 +16,14 @@ import {
 import { api } from "@/convex/_generated/api"
 import { useStaff } from "@/components/admin/auth-gate"
 import { atLeast } from "@/components/admin/roles"
-import { timeAgo, useRun } from "@/components/admin/lib"
+import { timeAgo } from "@/components/admin/lib"
 import { ListSkeleton, PageHeader, Panel } from "@/components/admin/ui"
-import { Button } from "@/components/ui/button"
 import { buttonClass } from "@/components/ui/button-variants"
 import { photos } from "@/lib/media"
 
 export default function OverviewPage() {
   const me = useStaff()
   const data = useQuery(api.dashboard.overview)
-  const importDefaults = useMutation(api.settings.importDefaults)
-  const run = useRun()
   const first = me.name.split(" ").find((w) => !w.endsWith(".")) ?? me.name
   const hour = new Date().getHours()
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"
@@ -43,27 +39,6 @@ export default function OverviewPage() {
           </Link>
         }
       />
-
-      {data && !data.seeded && (
-        <div className="mb-8 flex flex-col gap-4 rounded-2xl border border-gold/40 bg-gold/10 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-3">
-            <DatabaseIcon className="mt-0.5 size-5 shrink-0 text-accent-foreground" />
-            <div>
-              <p className="font-semibold">Import the website&apos;s current content</p>
-              <p className="text-sm text-muted-foreground">
-                The site is still showing its built-in copy. Import it once to make every page editable here.
-              </p>
-            </div>
-          </div>
-          {atLeast(me.role, "admin") ? (
-            <Button onClick={() => run(() => importDefaults({}), { success: "Content imported. Everything is now editable." })}>
-              Import content
-            </Button>
-          ) : (
-            <p className="text-sm text-muted-foreground">Ask an admin to import it.</p>
-          )}
-        </div>
-      )}
 
       {!me.twoFactorEnabled && (
         <Link

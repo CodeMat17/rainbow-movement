@@ -1,6 +1,7 @@
 import { v } from "convex/values"
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { audit, requireStaff } from "./lib/authz"
+import { sectionsToRichDoc } from "./lib/richtext"
 import {
   coordinator,
   election,
@@ -114,7 +115,7 @@ async function seed(ctx: MutationCtx) {
   }
   if (!(await ctx.db.query("posts").first())) {
     for (const p of defaultPosts)
-      await ctx.db.insert("posts", { ...p, status: "published", updatedAt: Date.now() })
+      await ctx.db.insert("posts", { slug: p.slug, title: p.title, excerpt: p.excerpt, date: p.date, category: p.category, content: JSON.stringify(sectionsToRichDoc(p.body)), status: "published", updatedAt: Date.now() })
   }
   if (!(await ctx.db.query("events").first())) {
     for (const [i, e] of defaultEvents.entries()) await ctx.db.insert("events", { ...e, order: i })

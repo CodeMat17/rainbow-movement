@@ -64,7 +64,19 @@ export type PostSummary = {
   category: PostCategory
   cover?: Img
 }
-export type PostFull = PostSummary & { body: PostSection[] }
+/** Sanitised Tiptap/ProseMirror JSON (see convex/lib/richtext.ts for the allow-list). */
+export type RichMark = { type: "bold" | "italic" | "underline" | "strike" } | { type: "link"; attrs: { href: string } }
+export type RichNode = {
+  type: string
+  attrs?: { level?: 2 | 3; start?: number }
+  content?: RichNode[]
+  text?: string
+  marks?: RichMark[]
+}
+export type RichDoc = { type: "doc"; content: RichNode[] }
+
+/** New posts use `content`; `body` is the legacy plain-text format, still rendered for old posts. */
+export type PostFull = PostSummary & { body?: PostSection[]; content?: RichDoc }
 
 export type PublicEvent = {
   title: string

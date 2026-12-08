@@ -2,16 +2,19 @@
 
 import { useState } from "react"
 import { useMutation, useQuery } from "convex/react"
-import { ArrowDownIcon, ArrowUpIcon, CalendarDaysIcon, Loader2Icon, MapPinIcon, PenSquareIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CalendarDaysIcon, CalendarIcon, Loader2Icon, MapPinIcon, PenSquareIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import type { Doc } from "@/convex/_generated/dataModel"
-import { useRun } from "@/components/admin/lib"
+import { dateToIso, isoToDate, useRun } from "@/components/admin/lib"
 import { ConfirmButton, EmptyState, ListSkeleton, PageHeader, TextField } from "@/components/admin/ui"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { formatDate } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 type Status = "upcoming" | "tba" | "past"
 const statusLabel: Record<Status, string> = { upcoming: "Upcoming", tba: "Date TBA", past: "Past" }
@@ -80,6 +83,7 @@ function EventForm({ row, onDone }: { row: Doc<"events"> | null; onDone: () => v
   const update = useMutation(api.events.update)
   const run = useRun()
   const [saving, setSaving] = useState(false)
+  const [dateOpen, setDateOpen] = useState(false)
   const [f, setF] = useState({
     title: row?.title ?? "",
     description: row?.description ?? "",
@@ -109,7 +113,57 @@ function EventForm({ row, onDone }: { row: Doc<"events"> | null; onDone: () => v
         <TextField label="Title" required value={f.title} max={140} onChange={(v) => set("title", v)} />
         <TextField label="Description" required multiline rows={3} value={f.description} max={800} onChange={(v) => set("description", v)} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Date" type="date" value={f.date} onChange={(v) => set("date", v)} />
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Date</p>
+            <Popover open={dateOpen} onOpenChange={setDateOpen}>
+              <PopoverTrigger
+                render={
+                  <Button type="button" variant="outline" className={cn("h-10 w-full justify-start bg-background font-normal", !f.date && "text-muted-foreground")} />
+                }
+              >
+                <CalendarIcon />
+                <span className="flex-1 truncate text-left">{f.date ? formatDate(f.date) : "To be announced"}</span>
+                {f.date && (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Clear date"
+                    className="-mr-1 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      e.preventDefault()
+                      set("date", "")
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.stopPropagation()
+                        e.preventDefault()
+                        set("date", "")
+                      }
+                    }}
+                  >
+                    <XIcon className="size-3.5" />
+                  </span>
+                )}
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={isoToDate(f.date)}
+                  defaultMonth={isoToDate(f.date)}
+                  onSelect={(d) => {
+                    if (!d) return
+                    set("date", dateToIso(d))
+                    setDateOpen(false)
+                  }}
+                  className="rounded-lg border"
+                  captionLayout="dropdown"
+                  startMonth={new Date(2000, 0)}
+                  endMonth={new Date(new Date().getFullYear() + 2, 11)}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Status</p>
             <Select items={Object.entries(statusLabel).map(([value, label]) => ({ value, label }))} value={f.status} onValueChange={(v) => v && set("status", v as Status)}>

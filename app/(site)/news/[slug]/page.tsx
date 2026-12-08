@@ -3,6 +3,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeftIcon } from "lucide-react"
 import { Photo } from "@/components/site/photo"
+import { RichText } from "@/components/site/rich-text"
 import { Reveal } from "@/components/motion/reveal"
 import { FinalCta } from "@/components/sections/home-sections"
 import { ShareButtons } from "@/components/sections/share-button"
@@ -100,7 +101,12 @@ export default async function PostPage({ params }: PageProps<"/news/[slug]">) {
         </Reveal>
 
         <div className="mx-auto mt-16 max-w-3xl space-y-14 sm:mt-24">
-          {post.body.map((section, i) => (
+          {post.content && (
+            <Reveal>
+              <RichText doc={post.content} className="text-[1.125rem]" />
+            </Reveal>
+          )}
+          {!post.content && post.body?.map((section, i) => (
             <Reveal key={i} className="space-y-5">
               {section.heading && <h2 className="type-title">{section.heading}</h2>}
               {section.paragraphs.map((para, j) => (

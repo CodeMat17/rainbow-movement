@@ -17,6 +17,8 @@ import type * as leaders from "../leaders.js";
 import type * as lib_authz from "../lib/authz.js";
 import type * as lib_cloudinary from "../lib/cloudinary.js";
 import type * as lib_crypto from "../lib/crypto.js";
+import type * as lib_richtext from "../lib/richtext.js";
+import type * as lib_slug from "../lib/slug.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as media from "../media.js";
 import type * as members from "../members.js";
@@ -42,6 +44,8 @@ declare const fullApi: ApiFromModules<{
   "lib/authz": typeof lib_authz;
   "lib/cloudinary": typeof lib_cloudinary;
   "lib/crypto": typeof lib_crypto;
+  "lib/richtext": typeof lib_richtext;
+  "lib/slug": typeof lib_slug;
   "lib/validators": typeof lib_validators;
   media: typeof media;
   members: typeof members;
