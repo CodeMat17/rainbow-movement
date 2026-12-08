@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { pageMetadata } from "@/lib/seo"
+import { absoluteUrl, organizationId, pageMetadata, webPageJsonLd } from "@/lib/seo"
+import { JsonLd } from "@/components/site/json-ld"
 import Link from "next/link"
 import { ArrowUpRightIcon } from "lucide-react"
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal"
@@ -21,8 +22,41 @@ export default async function NewsPage() {
   const { posts, events } = await getSiteContent()
   const [featured, ...rest] = posts
 
+  const structured = webPageJsonLd({
+    name: "News & Events",
+    description: String(metadata.description),
+    path: "/news",
+    type: "CollectionPage",
+    extra: [
+      ...(posts.length
+        ? [
+            {
+              "@type": "ItemList",
+              "@id": absoluteUrl("/news#posts"),
+              itemListElement: posts.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: absoluteUrl(`/news/${p.slug}`), name: p.title })),
+            },
+          ]
+        : []),
+      // Only dated events qualify as schema.org Events.
+      ...events
+        .filter((e) => e.date)
+        .map((e) => ({
+          "@type": "Event",
+          name: e.title,
+          description: e.description,
+          startDate: e.date,
+          eventStatus: "https://schema.org/EventScheduled",
+          eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+          location: { "@type": "Place", name: e.location ?? "Enugu State", address: { "@type": "PostalAddress", addressRegion: "Enugu", addressCountry: "NG" } },
+          organizer: { "@id": organizationId },
+          isAccessibleForFree: true,
+        })),
+    ],
+  })
+
   return (
     <>
+      <JsonLd data={structured} />
       <PageHero
         photo="news"
         eyebrow="News & events"
@@ -36,6 +70,17 @@ export default async function NewsPage() {
 
       <section className="container-x section-y">
         <SectionHeading index="01" eyebrow="Latest" title="From the movement." className="mb-14 sm:mb-20" />
+        {!featured && (
+          <Reveal>
+            <div className="rounded-2xl border border-dashed hairline px-6 py-16 text-center sm:py-24">
+              <p className="type-title">No published news yet.</p>
+              <p className="mx-auto mt-3 max-w-md text-muted-foreground">
+                Announcements from the movement will appear here. Check back soon.
+              </p>
+            </div>
+          </Reveal>
+        )}
+
         {featured && (
           <Reveal>
             <Link href={`/news/${featured.slug}`} className="group grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-16">

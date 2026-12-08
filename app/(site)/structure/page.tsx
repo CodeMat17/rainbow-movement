@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { pageMetadata } from "@/lib/seo"
+import { pageMetadata, webPageJsonLd } from "@/lib/seo"
+import { JsonLd } from "@/components/site/json-ld"
 import { ArrowUpRightIcon } from "lucide-react"
 import { buttonClass } from "@/components/ui/button-variants"
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal"
@@ -24,6 +25,7 @@ export default async function StructurePage() {
   const lgaLead = (lga: string) => settings.lgaCoordinators.find((c) => c.area === lga)?.name
   return (
     <>
+      <JsonLd data={webPageJsonLd({ name: "Leadership & Structure", description: String(metadata.description), path: "/structure" })} />
       <PageHero
         photo="structure"
         eyebrow="Leadership & structure"

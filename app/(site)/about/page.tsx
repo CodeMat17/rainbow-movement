@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { pageMetadata } from "@/lib/seo"
+import { pageMetadata, webPageJsonLd } from "@/lib/seo"
+import { JsonLd } from "@/components/site/json-ld"
 import { CheckIcon, XIcon } from "lucide-react"
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal"
 import { PageHero } from "@/components/site/page-hero"
@@ -21,6 +22,7 @@ export default async function AboutPage() {
   const stand = { for: settings.standFor, against: settings.standAgainst }
   return (
     <>
+      <JsonLd data={webPageJsonLd({ name: "About the Movement", description: String(metadata.description), path: "/about", type: "AboutPage" })} />
       <PageHero
         photo="about"
         eyebrow="About the movement"

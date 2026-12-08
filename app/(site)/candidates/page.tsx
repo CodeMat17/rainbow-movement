@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { pageMetadata } from "@/lib/seo"
+import { absoluteUrl, pageMetadata, webPageJsonLd } from "@/lib/seo"
+import { JsonLd } from "@/components/site/json-ld"
 import { ArrowUpRightIcon } from "lucide-react"
 import { buttonClass } from "@/components/ui/button-variants"
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal"
@@ -29,8 +30,38 @@ const pipelineCopy: Record<CandidateStatus, string> = {
 export default async function CandidatesPage() {
   const { candidates, leaders } = await getSiteContent()
   const secretary = leaders.find((l) => /secretary/i.test(l.role) && l.whatsapp) ?? leaders.find((l) => l.whatsapp)
+  const officeLabel = Object.fromEntries(offices.map((o) => [o.id, o.label]))
+  const structured = webPageJsonLd({
+    name: "Candidate Scorecards",
+    description: String(metadata.description),
+    path: "/candidates",
+    type: "CollectionPage",
+    extra: candidates.length
+      ? [
+          {
+            "@type": "ItemList",
+            "@id": absoluteUrl("/candidates#candidates"),
+            name: "Enugu State 2027 candidates profiled by the Rainbow Movement",
+            numberOfItems: candidates.length,
+            itemListElement: candidates.map((c, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              item: {
+                "@type": "Person",
+                name: c.name,
+                description: [`${officeLabel[c.office]} candidate, ${c.constituency}`, `${statusMeta[c.status].label} by the Rainbow Movement`, c.summary]
+                  .filter(Boolean)
+                  .join(". "),
+                affiliation: { "@type": "PoliticalParty", name: c.party },
+              },
+            })),
+          },
+        ]
+      : [],
+  })
   return (
     <>
+      <JsonLd data={structured} />
       <PageHero
         photo="candidates"
         eyebrow="Candidate scorecards"

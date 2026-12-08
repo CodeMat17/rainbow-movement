@@ -9,16 +9,18 @@ export type CldOptions = {
   crop?: "fill" | "fit" | "limit" | "thumb"
   quality?: number | "auto"
   gravity?: "auto" | "face" | "center"
+  /** Defaults to auto (AVIF/WebP by Accept header). Use jpg for social share images. */
+  format?: "auto" | "jpg" | "png"
 }
 
 /**
- * Cloudinary delivery URL with automatic format (AVIF/WebP), automatic quality,
+ * Cloudinary delivery URL with automatic format (AVIF/WebP) unless `format` is set, automatic quality,
  * subject-aware cropping and DPR-safe sizing. Public ids are path-encoded.
  */
 export function cldUrl(img: Pick<Img, "publicId" | "version">, o: CldOptions = {}) {
   if (!cloud) return ""
   const t = [
-    "f_auto",
+    `f_${o.format ?? "auto"}`,
     `q_${o.quality ?? "auto"}`,
     o.crop ? `c_${o.crop}` : o.width || o.height ? "c_limit" : "",
     o.crop === "fill" || o.crop === "thumb" ? `g_${o.gravity ?? "auto"}` : "",

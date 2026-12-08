@@ -34,7 +34,13 @@ export async function generateMetadata({ params }: PageProps<"/news/[slug]">): P
     keywords: [post.category, "Rainbow Movement news"],
   })
   if (post.cover && cldUrl(post.cover)) {
-    const image = { url: cldUrl(post.cover, { width: 1200, height: 630, crop: "fill" }), width: 1200, height: 630, alt: post.cover.alt }
+    const image = {
+      url: cldUrl(post.cover, { width: 1200, height: 630, crop: "fill", format: "jpg" }),
+      width: 1200,
+      height: 630,
+      type: "image/jpeg",
+      alt: post.cover.alt,
+    }
     meta.openGraph = { ...meta.openGraph, images: [image] }
     meta.twitter = { ...meta.twitter, images: [image.url] }
   }
@@ -61,7 +67,7 @@ export default async function PostPage({ params }: PageProps<"/news/[slug]">) {
         inLanguage: "en-NG",
         mainEntityOfPage: url,
         url,
-        image: [post.cover && cldUrl(post.cover) ? cldUrl(post.cover, { width: 1200, height: 630, crop: "fill" }) : absoluteUrl(ogImage.url)],
+        image: [post.cover && cldUrl(post.cover) ? cldUrl(post.cover, { width: 1200, height: 630, crop: "fill", format: "jpg" }) : absoluteUrl(ogImage.url)],
         author: { "@id": organizationId },
         publisher: { "@id": organizationId },
         isAccessibleForFree: true,

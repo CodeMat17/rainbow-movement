@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { pageMetadata } from "@/lib/seo"
+import { pageMetadata, webPageJsonLd } from "@/lib/seo"
+import { JsonLd } from "@/components/site/json-ld"
 import { MessageCircleIcon, PhoneIcon } from "lucide-react"
 import { Reveal } from "@/components/motion/reveal"
 import { Photo } from "@/components/site/photo"
@@ -23,6 +24,7 @@ export default async function JoinPage() {
   const leaders = content.leaders.filter((l) => l.phone || l.whatsapp)
   return (
     <section className="relative isolate">
+      <JsonLd data={webPageJsonLd({ name: "Join the Movement", description: String(metadata.description), path: "/join" })} />
       {/* cinematic band */}
       <div className="absolute inset-x-0 top-0 -z-10 h-[38rem] overflow-hidden bg-[#08130e] sm:h-[42rem]">
         <Photo id="cta" className="absolute inset-0" showLabel={false} tone="gold" />

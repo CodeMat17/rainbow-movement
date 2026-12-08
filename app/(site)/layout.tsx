@@ -20,6 +20,8 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
       }}
     >
       <RevealScript />
+      {/* Plain-text briefing for LLMs and generative search (llmstxt.org); React hoists this into <head>. */}
+      <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM-readable summary" />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(organizationJsonLd(content))} />
       <a
         href="#main"

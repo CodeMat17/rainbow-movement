@@ -12,6 +12,7 @@ import {
   Requirements,
   WhyNow,
 } from "@/components/sections/home-sections"
+import { FaqSection } from "@/components/sections/faq"
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -30,6 +31,7 @@ export default function HomePage() {
       <OpenToAll />
       <Requirements />
       <LeadershipPreview />
+      <FaqSection />
       <FinalCta />
     </>
   )

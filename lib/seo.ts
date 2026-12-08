@@ -61,6 +61,55 @@ export function jsonLd(data: unknown) {
 }
 
 export const organizationId = absoluteUrl("/#organization")
+export const websiteId = absoluteUrl("/#website")
+
+/**
+ * WebPage + BreadcrumbList for a top-level page. Ties the page into the site's
+ * entity graph (publisher, website, topic) so search and answer engines can
+ * attribute what they quote to the movement.
+ */
+export function webPageJsonLd({
+  name,
+  description,
+  path,
+  type = "WebPage",
+  extra = [],
+}: {
+  name: string
+  description: string
+  path: string
+  type?: "WebPage" | "AboutPage" | "CollectionPage" | "ContactPage"
+  extra?: object[]
+}) {
+  const url = absoluteUrl(path)
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": type,
+        "@id": `${url}#webpage`,
+        url,
+        name,
+        description,
+        inLanguage: "en-NG",
+        isPartOf: { "@id": websiteId },
+        about: { "@id": organizationId },
+        publisher: { "@id": organizationId },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+        primaryImageOfPage: { "@type": "ImageObject", url: absoluteUrl(ogImage.url) },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: site.url },
+          { "@type": "ListItem", position: 2, name, item: url },
+        ],
+      },
+      ...extra,
+    ],
+  }
+}
 
 export const organizationJsonLd = ({ leaders, settings }: Pick<SiteContent, "leaders" | "settings">) => ({
   "@context": "https://schema.org",
@@ -94,7 +143,7 @@ export const organizationJsonLd = ({ leaders, settings }: Pick<SiteContent, "lea
     },
     {
       "@type": "WebSite",
-      "@id": absoluteUrl("/#website"),
+      "@id": websiteId,
       url: site.url,
       name: site.name,
       alternateName: site.shortName,
