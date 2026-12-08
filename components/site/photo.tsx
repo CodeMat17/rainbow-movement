@@ -1,14 +1,21 @@
 import Image from "next/image"
 import { ImageIcon } from "lucide-react"
+import { CldImg } from "@/components/site/cld-img"
+import { cloudinaryEnabled } from "@/lib/cloudinary"
+import { getSiteContent } from "@/lib/cms"
+import type { Img } from "@/lib/cms-types"
 import { photos, type PhotoKey } from "@/lib/media"
 import { cn } from "@/lib/utils"
 
 /**
- * Cinematic photo slot. Renders the real image when `photos[key].src` is set,
- * otherwise an on-brand duotone placeholder that labels what belongs there.
+ * Cinematic photo slot. Shows, in order of preference: an explicit `image`,
+ * the Cloudinary image assigned to slot `id` in the dashboard, a local `src`
+ * from lib/media.ts, or an on-brand duotone placeholder labelling what belongs there.
  */
-export function Photo({
+export async function Photo({
   id,
+  image,
+  alt,
   className,
   sizes = "100vw",
   priority,
@@ -16,6 +23,8 @@ export function Photo({
   tone = "emerald",
 }: {
   id: PhotoKey
+  image?: Img
+  alt?: string
   className?: string
   sizes?: string
   priority?: boolean
@@ -23,11 +32,14 @@ export function Photo({
   tone?: "emerald" | "gold" | "ink"
 }) {
   const p = photos[id] as { src?: string; alt: string; label: string }
+  const cld = cloudinaryEnabled ? (image ?? (await getSiteContent()).photos[id]) : undefined
 
   return (
     <div className={cn("relative overflow-hidden bg-emerald-deep", className)}>
-      {p.src ? (
-        <Image src={p.src} alt={p.alt} fill sizes={sizes} priority={priority} className="object-cover" />
+      {cld ? (
+        <CldImg image={cld} alt={alt ?? cld.alt} sizes={sizes} priority={priority} className="absolute inset-0" />
+      ) : p.src ? (
+        <Image src={p.src} alt={alt ?? p.alt} fill sizes={sizes} priority={priority} className="object-cover" />
       ) : (
         <div role="img" aria-label={p.alt} className="absolute inset-0">
           <div

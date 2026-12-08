@@ -6,10 +6,12 @@ import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { candidates, criteria, offices, statusMeta, type Candidate, type Office } from "@/lib/content"
+import { criteria, offices, statusMeta, type Office } from "@/lib/content"
+import type { PublicCandidate as Candidate } from "@/lib/cms-types"
+import { cldUrl } from "@/lib/cloudinary"
 import { cn } from "@/lib/utils"
 
-export function CandidateBoard() {
+export function CandidateBoard({ candidates }: { candidates: Candidate[] }) {
   const [query, setQuery] = useState("")
   const [office, setOffice] = useState<Office>("governorship")
 
@@ -20,7 +22,7 @@ export function CandidateBoard() {
         c.office === office &&
         (!q || [c.name, c.party, c.constituency].some((v) => v.toLowerCase().includes(q)))
     )
-  }, [query, office])
+  }, [query, office, candidates])
 
   return (
     <Tabs value={office} onValueChange={(v) => setOffice(v as Office)} className="gap-10">
@@ -95,9 +97,21 @@ export function Scorecard({ candidate, sample = false }: { candidate: Candidate;
       )}
       <div className="space-y-5 p-7 sm:p-8">
         <div className="flex items-start gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-deep text-gold">
-            <LandmarkIcon className="size-5" />
-          </span>
+          {candidate.photo && cldUrl(candidate.photo) ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Cloudinary-optimised thumbnail
+            <img
+              src={cldUrl(candidate.photo, { width: 96, height: 96, crop: "thumb", gravity: "face" })}
+              alt={candidate.photo.alt || candidate.name}
+              width={48}
+              height={48}
+              loading="lazy"
+              className="size-12 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-deep text-gold">
+              <LandmarkIcon className="size-5" />
+            </span>
+          )}
           <div className="min-w-0">
             <h3 className="truncate text-lg font-bold tracking-[-0.02em]">{candidate.name}</h3>
             <p className="text-sm text-muted-foreground">{candidate.constituency}</p>

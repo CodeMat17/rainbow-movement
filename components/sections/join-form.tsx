@@ -1,7 +1,7 @@
 "use client"
 
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, MessageCircleIcon, ShieldCheckIcon } from "lucide-react"
-import { useState } from "react"
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, Loader2Icon, SendIcon, ShieldCheckIcon } from "lucide-react"
+import { useState, useTransition } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -17,14 +17,12 @@ import {
   FieldSet,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { requirements } from "@/lib/content"
-import { leaders, parties, waLink, zones } from "@/lib/site"
+import { useSiteData } from "@/components/site/site-data"
+import { registerMember } from "@/app/(site)/join/actions"
+import { helpOptions, parties, zones } from "@/lib/site"
 import { cn } from "@/lib/utils"
-
-const helpOptions = ["Mobilisation", "Media & publicity", "Legal", "Logistics", "Research", "Polling-unit agent"] as const
 
 type FormState = {
   eligible: boolean[]
@@ -38,12 +36,11 @@ type FormState = {
   occupation: string
   help: string[]
   note: string
-  recipient: string
   consent: boolean
 }
 
 const initial: FormState = {
-  eligible: [false, false, false],
+  eligible: [],
   fullName: "",
   phone: "",
   email: "",
@@ -54,12 +51,11 @@ const initial: FormState = {
   occupation: "",
   help: [],
   note: "",
-  recipient: leaders[0].whatsapp!,
   consent: false,
 }
 
 const stepsMeta = [
-  { title: "Eligibility", description: "Confirm the three membership requirements." },
+  { title: "Eligibility", description: "Confirm the membership requirements." },
   { title: "About you", description: "How we can reach you." },
   { title: "Your area", description: "Where you vote and how you'll help." },
 ]
@@ -68,7 +64,7 @@ type Errors = Partial<Record<keyof FormState, string>>
 
 function validate(step: number, s: FormState): Errors {
   const e: Errors = {}
-  if (step === 0 && s.eligible.some((v) => !v)) e.eligible = "All three requirements must be met to join the movement."
+  if (step === 0 && s.eligible.some((v) => !v)) e.eligible = "All requirements must be met to join the movement."
   if (step === 1) {
     if (s.fullName.trim().length < 3) e.fullName = "Enter your full name."
     if (!/^(\+?234|0)[789][01]\d{8}$/.test(s.phone.replace(/[\s-]/g, ""))) e.phone = "Enter a valid Nigerian phone number."
@@ -83,36 +79,17 @@ function validate(step: number, s: FormState): Errors {
   return e
 }
 
-function buildMessage(s: FormState) {
-  const lines = [
-    "*RAINBOW MOVEMENT – MEMBERSHIP REQUEST* 🌈",
-    "",
-    `*Name:* ${s.fullName.trim()}`,
-    `*Phone:* ${s.phone.trim()}`,
-    s.email ? `*Email:* ${s.email.trim()}` : null,
-    `*Party:* ${s.party}`,
-    s.occupation ? `*Occupation:* ${s.occupation.trim()}` : null,
-    "",
-    `*LGA:* ${s.lga}`,
-    `*Ward:* ${s.ward.trim()}`,
-    s.pollingUnit ? `*Polling unit:* ${s.pollingUnit.trim()}` : null,
-    s.help.length > 0 ? `*Can help with:* ${s.help.join(", ")}` : null,
-    s.note ? `*Note:* ${s.note.trim()}` : null,
-    "",
-    "✅ I have my PVC  ✅ I am from Enugu State  ✅ I have adopted Mr. Peter Obi",
-  ]
-  return lines.filter((l): l is string => typeof l === "string").join("\n")
-}
-
 const lgaItems = zones.flatMap((z) => z.lgas.map((l) => ({ value: l, label: l })))
 const partyItems = parties.map((p) => ({ value: p, label: p }))
 
 export function JoinForm() {
+  const { requirements } = useSiteData()
   const [step, setStep] = useState(0)
   const [dir, setDir] = useState(1)
-  const [s, setS] = useState<FormState>(initial)
+  const [s, setS] = useState<FormState>(() => ({ ...initial, eligible: requirements.map(() => false) }))
   const [errors, setErrors] = useState<Errors>({})
   const [done, setDone] = useState(false)
+  const [submitting, startSubmit] = useTransition()
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
     setS((prev) => ({ ...prev, [k]: v }))
@@ -120,6 +97,7 @@ export function JoinForm() {
   }
 
   const next = () => {
+    if (submitting) return
     const e = validate(step, s)
     setErrors(e)
     if (Object.keys(e).length) {
@@ -131,8 +109,23 @@ export function JoinForm() {
       setStep(step + 1)
       return
     }
-    window.open(waLink(s.recipient, buildMessage(s)), "_blank", "noopener,noreferrer")
-    setDone(true)
+    startSubmit(async () => {
+      const res = await registerMember({
+        fullName: s.fullName,
+        phone: s.phone,
+        email: s.email,
+        party: s.party ?? "",
+        occupation: s.occupation,
+        lga: s.lga ?? "",
+        ward: s.ward,
+        pollingUnit: s.pollingUnit,
+        help: s.help,
+        note: s.note,
+        consent: s.consent,
+      }).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Check your connection and try again." }))
+      if (res.ok) setDone(true)
+      else toast.error(res.error)
+    })
   }
 
   const back = () => {
@@ -148,32 +141,23 @@ export function JoinForm() {
         >
           <CheckIcon className="size-9" strokeWidth={3} />
         </span>
-        <h2 className="text-3xl font-bold tracking-tight">Welcome to the rainbow, {s.fullName.split(" ")[0]}!</h2>
+        <h2 className="text-3xl font-bold tracking-tight">Welcome to the rainbow, {s.fullName.trim().split(/\s+/)[0]}!</h2>
         <p className="max-w-md leading-relaxed text-muted-foreground">
-          WhatsApp should have opened with your details. Tap <strong>Send</strong> there to complete your registration.
-          The coordination team will reach out to you.
+          Your registration has been received. The coordination team will reach out to you on {s.phone.trim()}.
         </p>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button
-            className="h-12 rounded-full bg-[#25D366] px-6 font-bold text-[#062b16] hover:bg-[#1ebe5a]"
-            nativeButton={false}
-            render={<a href={waLink(s.recipient, buildMessage(s))} target="_blank" rel="noopener noreferrer" />}
-          >
-            <MessageCircleIcon data-icon="inline-start" />
-            Open WhatsApp again
-          </Button>
-          <Button
-            variant="outline"
-            className="h-12 rounded-full px-6 font-bold"
-            onClick={() => {
-              setS(initial)
-              setStep(0)
-              setDone(false)
-            }}
-          >
-            Register someone else
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          className="h-12 rounded-full px-6 font-bold"
+          onClick={() => {
+            setS({ ...initial, eligible: requirements.map(() => false) })
+            setErrors({})
+            setDir(1)
+            setStep(0)
+            setDone(false)
+          }}
+        >
+          Register someone else
+        </Button>
       </Card>
     )
   }
@@ -224,7 +208,7 @@ export function JoinForm() {
       >
         <div key={step} className={cn((step > 0 || dir < 0) && "animate-slide-in")} style={{ "--dx": `${dir * 32}px` } as React.CSSProperties}>
             {step === 0 && (
-              <FieldSet>
+              <FieldSet className="min-w-0">
                 <FieldLegend className="sr-only">Membership requirements</FieldLegend>
                 <FieldDescription>{stepsMeta[0].description}</FieldDescription>
                 <FieldGroup className="gap-3">
@@ -237,7 +221,7 @@ export function JoinForm() {
                       <Field orientation="horizontal" data-invalid={!!errors.eligible && !s.eligible[i]} className="p-4!">
                         <Checkbox
                           id={`req-${i}`}
-                          checked={s.eligible[i]}
+                          checked={s.eligible[i] ?? false}
                           onCheckedChange={(c) =>
                             set(
                               "eligible",
@@ -276,7 +260,7 @@ export function JoinForm() {
                   />
                   <FieldError>{errors.fullName}</FieldError>
                 </Field>
-                <div className="grid gap-7 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-7 *:min-w-0 sm:grid-cols-2">
                   <Field data-invalid={!!errors.phone}>
                     <FieldLabel htmlFor="phone">Phone (WhatsApp)</FieldLabel>
                     <Input
@@ -309,7 +293,7 @@ export function JoinForm() {
                     <FieldError>{errors.email}</FieldError>
                   </Field>
                 </div>
-                <div className="grid gap-7 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-7 *:min-w-0 sm:grid-cols-2">
                   <Field data-invalid={!!errors.party}>
                     <FieldLabel htmlFor="party">Current party</FieldLabel>
                     <Select items={partyItems} value={s.party} onValueChange={(v) => set("party", v as string | null)}>
@@ -345,7 +329,7 @@ export function JoinForm() {
 
             {step === 2 && (
               <FieldGroup className="gap-7">
-                <div className="grid gap-7 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-7 *:min-w-0 sm:grid-cols-2">
                   <Field data-invalid={!!errors.lga}>
                     <FieldLabel htmlFor="lga">Local government</FieldLabel>
                     <Select items={lgaItems} value={s.lga} onValueChange={(v) => set("lga", v as string | null)}>
@@ -393,7 +377,7 @@ export function JoinForm() {
                   />
                 </Field>
 
-                <FieldSet>
+                <FieldSet className="min-w-0">
                   <FieldLegend variant="label">How would you like to help?</FieldLegend>
                   <div className="flex flex-wrap gap-2">
                     {helpOptions.map((h) => {
@@ -405,7 +389,7 @@ export function JoinForm() {
                           variant={on ? "default" : "outline"}
                           aria-pressed={on}
                           onClick={() => set("help", on ? s.help.filter((x) => x !== h) : [...s.help, h])}
-                          className="h-10 rounded-full px-4 font-semibold"
+                          className="h-10 max-w-full rounded-full px-4 font-semibold"
                         >
                           {on && <CheckIcon data-icon="inline-start" />}
                           {h}
@@ -428,27 +412,6 @@ export function JoinForm() {
                   />
                 </Field>
 
-                <FieldSet>
-                  <FieldLegend variant="label">Send my registration to</FieldLegend>
-                  <RadioGroup value={s.recipient} onValueChange={(v) => set("recipient", v as string)} className="grid gap-2 sm:grid-cols-2">
-                    {leaders.map((l) => (
-                      <FieldLabel
-                        key={l.whatsapp}
-                        htmlFor={`to-${l.whatsapp}`}
-                        className="rounded-xl! has-data-checked:border-primary/50 has-data-checked:bg-secondary/60"
-                      >
-                        <Field orientation="horizontal" className="p-3.5!">
-                          <RadioGroupItem id={`to-${l.whatsapp}`} value={l.whatsapp!} />
-                          <FieldContent>
-                            <span className="text-sm font-bold">{l.role}</span>
-                            <FieldDescription className="text-xs">{l.name}</FieldDescription>
-                          </FieldContent>
-                        </Field>
-                      </FieldLabel>
-                    ))}
-                  </RadioGroup>
-                </FieldSet>
-
                 <Field orientation="horizontal" data-invalid={!!errors.consent}>
                   <Checkbox
                     id="consent"
@@ -470,28 +433,31 @@ export function JoinForm() {
 
         <div className="mt-10 flex items-center justify-between gap-3 border-t hairline pt-6">
           {step > 0 ? (
-            <Button type="button" variant="ghost" onClick={back} className="h-12 rounded-full px-4 font-bold">
+            <Button type="button" variant="ghost" onClick={back} disabled={submitting} className="h-12 shrink-0 rounded-full px-3 font-bold sm:px-4">
               <ArrowLeftIcon data-icon="inline-start" /> Back
             </Button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ShieldCheckIcon className="size-4" /> Sent only to the movement
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <ShieldCheckIcon className="size-4 shrink-0" /> Seen only by the movement
             </span>
           )}
           <Button
             type="submit"
-            className={cn(
-              "h-13 rounded-full px-7 text-base font-bold",
-              step === 2 && "bg-[#25D366] text-[#062b16] hover:bg-[#1ebe5a]"
-            )}
+            disabled={submitting}
+            aria-busy={submitting}
+            className="h-13 min-w-0 shrink rounded-full px-5 text-base font-bold sm:px-7"
           >
             {step < 2 ? (
               <>
                 Continue <ArrowRightIcon data-icon="inline-end" />
               </>
+            ) : submitting ? (
+              <>
+                <Loader2Icon data-icon="inline-start" className="animate-spin" /> Submitting…
+              </>
             ) : (
               <>
-                <MessageCircleIcon data-icon="inline-start" /> Submit via WhatsApp
+                <SendIcon data-icon="inline-start" /> Submit
               </>
             )}
           </Button>

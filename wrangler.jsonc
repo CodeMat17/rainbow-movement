@@ -19,6 +19,22 @@
     // next/image optimization via Cloudflare Images
     "binding": "IMAGES"
   },
+  // CMS page cache. Create once with:  npx wrangler r2 bucket create rainbow-movement-cache
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "rainbow-movement-cache"
+    }
+  ],
+  // CMS cache invalidation. Create once with:  npx wrangler d1 create rainbow-movement-tags
+  // then paste the printed database_id below.
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "rainbow-movement-tags",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
   "observability": {
     "enabled": true
   }

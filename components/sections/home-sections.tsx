@@ -4,14 +4,16 @@ import { buttonClass } from "@/components/ui/button-variants"
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal"
 import { Photo } from "@/components/site/photo"
 import { Eyebrow, SectionHeading } from "@/components/site/section-heading"
-import { partners, partyBadges, problems, requirements, statement, steps } from "@/lib/content"
+import { getSiteContent } from "@/lib/cms"
+import type { PublicLeader } from "@/lib/cms-types"
 import type { PhotoKey } from "@/lib/media"
-import { allLgas, leaders, site, telLink, waLink, type Leader } from "@/lib/site"
+import { allLgas, site, telLink, waLink } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 /* ---------------------------------------------------------------- */
 
-export function Manifesto() {
+export async function Manifesto() {
+  const { settings: statement } = await getSiteContent()
   return (
     <section className="container-x section-y">
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
@@ -77,7 +79,8 @@ export function LgaMarquee() {
 
 /* ---------------------------------------------------------------- */
 
-export function WhyNow() {
+export async function WhyNow() {
+  const { problems } = (await getSiteContent()).settings
   return (
     <section className="container-x section-y">
       <div className="grid gap-16 lg:grid-cols-12 lg:gap-20">
@@ -113,7 +116,8 @@ export function WhyNow() {
 
 /* ---------------------------------------------------------------- */
 
-export function Pillars({ index = "03" }: { index?: string }) {
+export async function Pillars({ index = "03" }: { index?: string }) {
+  const { settings: statement } = await getSiteContent()
   return (
     <section className="relative overflow-hidden bg-emerald-deep text-emerald-deep-foreground">
       <div className="pointer-events-none absolute -top-60 right-[-20%] size-[52rem] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--gold)_10%,transparent),transparent)]" aria-hidden />
@@ -164,7 +168,8 @@ export function Pillars({ index = "03" }: { index?: string }) {
 
 /* ---------------------------------------------------------------- */
 
-export function HowItWorks({ index = "04" }: { index?: string }) {
+export async function HowItWorks({ index = "04" }: { index?: string }) {
+  const { steps } = (await getSiteContent()).settings
   return (
     <section className="container-x section-y">
       <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
@@ -180,7 +185,7 @@ export function HowItWorks({ index = "04" }: { index?: string }) {
       <Stagger className="mt-16 grid border-t hairline sm:mt-24 sm:grid-cols-2 lg:grid-cols-4">
         {steps.map((s, i) => (
           <StaggerItem
-            key={s.step}
+            key={s.title}
             className={cn(
               "flex flex-col gap-5 border-b hairline py-9 sm:px-8 sm:py-12 lg:border-b-0",
               i % 2 === 1 && "sm:border-l",
@@ -188,7 +193,7 @@ export function HowItWorks({ index = "04" }: { index?: string }) {
               i % 2 === 0 && "sm:pl-0"
             )}
           >
-            <span className="type-numeral text-[3.5rem] font-light text-accent-foreground">{s.step}</span>
+            <span className="type-numeral text-[3.5rem] font-light text-accent-foreground">{String(i + 1).padStart(2, "0")}</span>
             <h3 className="type-title">{s.title}</h3>
             <p className="text-muted-foreground">{s.body}</p>
           </StaggerItem>
@@ -200,7 +205,8 @@ export function HowItWorks({ index = "04" }: { index?: string }) {
 
 /* ---------------------------------------------------------------- */
 
-export function OpenToAll({ index = "05" }: { index?: string }) {
+export async function OpenToAll({ index = "05" }: { index?: string }) {
+  const { partyBadges, partners } = (await getSiteContent()).settings
   return (
     <section className="relative isolate overflow-hidden text-white">
       <Photo id="crowd" className="absolute inset-0 -z-10" showLabel={false} tone="ink" />
@@ -244,13 +250,14 @@ export function OpenToAll({ index = "05" }: { index?: string }) {
 
 /* ---------------------------------------------------------------- */
 
-export function Requirements() {
+export async function Requirements() {
+  const { requirements } = (await getSiteContent()).settings
   return (
     <section className="container-x section-y">
       <SectionHeading
         index="06"
         eyebrow="Membership"
-        title="Three requirements. One rainbow."
+        title={`${requirements.length === 3 ? "Three requirements" : "Our requirements"}. One rainbow.`}
         description="The movement is strictly for Enugu State political enthusiasts and gladiators."
       />
       <Stagger className="mt-16 grid gap-px overflow-hidden rounded-2xl border hairline bg-foreground/10 sm:mt-20 md:grid-cols-3">
@@ -267,7 +274,7 @@ export function Requirements() {
         ))}
       </Stagger>
       <Reveal className="mt-12 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted-foreground">Meet all three? Registration takes under two minutes.</p>
+        <p className="text-muted-foreground">Meet {requirements.length === 3 ? "all three" : "them all"}? Registration takes under two minutes.</p>
         <Link
           href="/join"
           className={buttonClass({
@@ -286,12 +293,14 @@ export function Requirements() {
 
 const portrait: Record<string, PhotoKey> = { "State Coordinator": "coordinator", Secretary: "secretary" }
 
-export function LeaderCard({ leader }: { leader: Leader }) {
+export function LeaderCard({ leader }: { leader: PublicLeader }) {
   return (
     <article className="group flex h-full flex-col">
       <div className="relative overflow-hidden rounded-2xl">
         <Photo
           id={portrait[leader.role] ?? "coordinator"}
+          image={leader.photo}
+          alt={leader.photo?.alt || leader.name}
           sizes="(min-width:768px) 40vw, 100vw"
           className="aspect-[4/5] transition-transform duration-[1.2s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]"
         />
@@ -303,24 +312,29 @@ export function LeaderCard({ leader }: { leader: Leader }) {
       <div className="flex flex-1 flex-col gap-5 pt-6">
         <h3 className="type-title">{leader.name}</h3>
         <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-3 border-t hairline pt-5 text-[0.9rem] font-semibold">
-          <a href={telLink(leader.phone!)} className="inline-flex items-center gap-2 text-foreground/80 hover:text-foreground">
+          {leader.phone && (
+          <a href={telLink(leader.phone)} className="inline-flex items-center gap-2 text-foreground/80 hover:text-foreground">
             <PhoneIcon className="size-4" /> <span className="tabular-nums">{leader.phone}</span>
           </a>
+          )}
+          {leader.whatsapp && (
           <a
-            href={waLink(leader.whatsapp!, `Hello ${leader.name}, I'm reaching out about the Rainbow Movement.`)}
+            href={waLink(leader.whatsapp, `Hello ${leader.name}, I'm reaching out about the Rainbow Movement.`)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 text-primary hover:underline"
           >
             <MessageCircleIcon className="size-4" /> WhatsApp
           </a>
+          )}
         </div>
       </div>
     </article>
   )
 }
 
-export function LeadershipPreview() {
+export async function LeadershipPreview() {
+  const { leaders } = await getSiteContent()
   return (
     <section className="border-t hairline">
       <div className="container-x section-y">
@@ -336,7 +350,7 @@ export function LeadershipPreview() {
           </div>
           <Stagger className="grid gap-12 sm:grid-cols-2 sm:gap-8 lg:col-span-8">
             {leaders.map((l, i) => (
-              <StaggerItem key={l.name} className={cn(i === 1 && "sm:mt-24")}>
+              <StaggerItem key={l.id} className={cn(i === 1 && "sm:mt-24")}>
                 <LeaderCard leader={l} />
               </StaggerItem>
             ))}

@@ -1,16 +1,18 @@
 import Link from "next/link"
 import { ArrowUpRightIcon } from "lucide-react"
 import { Logo } from "@/components/site/logo"
-import { leaders, nav, site, telLink, waLink, zones } from "@/lib/site"
+import { getSiteContent } from "@/lib/cms"
+import { nav, site, telLink, waLink, zones } from "@/lib/site"
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { leaders, settings } = await getSiteContent()
   return (
     <footer className="relative mt-auto overflow-hidden border-t border-white/8 bg-[#07110c] text-white">
       <div className="container-x relative pt-24 pb-10 sm:pt-32">
         <div className="grid gap-16 lg:grid-cols-12">
           <div className="space-y-8 lg:col-span-5">
             <Logo inverse />
-            <p className="max-w-sm text-[0.95rem] text-white/55">{site.description}</p>
+            <p className="max-w-sm text-[0.95rem] text-white/55">{settings.description}</p>
             <Link
               href="/join"
               className="group inline-flex items-center gap-2 btn-gold rounded-full px-6 py-3 text-[0.9rem] font-bold"
@@ -40,15 +42,15 @@ export function SiteFooter() {
               ))}
             </FooterCol>
             <FooterCol title="Contact" className="col-span-2 sm:col-span-1">
-              {leaders.map((l) => (
-                <li key={l.name} className="space-y-1">
+              {leaders.filter((l) => l.phone || l.whatsapp).map((l) => (
+                <li key={l.id} className="space-y-1">
                   <p className="font-semibold text-white">{l.role}</p>
-                  <a href={telLink(l.phone!)} className="block text-white/70 tabular-nums hover:text-white">
+                  {l.phone && <a href={telLink(l.phone)} className="block text-white/70 tabular-nums hover:text-white">
                     {l.phone}
-                  </a>
-                  <a href={waLink(l.whatsapp!)} target="_blank" rel="noopener noreferrer" className="block text-gold hover:underline">
+                  </a>}
+                  {l.whatsapp && <a href={waLink(l.whatsapp)} target="_blank" rel="noopener noreferrer" className="block text-gold hover:underline">
                     WhatsApp
-                  </a>
+                  </a>}
                 </li>
               ))}
             </FooterCol>

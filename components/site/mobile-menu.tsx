@@ -4,7 +4,8 @@ import Link from "next/link"
 import { ArrowUpRightIcon, MessageCircleIcon, PhoneIcon } from "lucide-react"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { Logo } from "@/components/site/logo"
-import { isActive, leaders, nav, telLink, waLink } from "@/lib/site"
+import { useContacts } from "@/components/site/site-data"
+import { isActive, nav, telLink, waLink } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 export function MobileMenu({
@@ -16,6 +17,7 @@ export function MobileMenu({
   onOpenChange: (open: boolean) => void
   pathname: string
 }) {
+  const leaders = useContacts()
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto overscroll-contain border-none bg-emerald-deep p-0 text-emerald-deep-foreground sm:max-w-md">
@@ -59,12 +61,12 @@ export function MobileMenu({
                 <p className="text-xs text-white/50">{l.role}</p>
               </div>
               <div className="flex gap-1.5">
-                <a href={telLink(l.phone!)} aria-label={`Call ${l.name}`} className="grid size-10 place-items-center rounded-full border border-white/15 hover:bg-white/10">
+                {l.phone && <a href={telLink(l.phone)} aria-label={`Call ${l.name}`} className="grid size-10 place-items-center rounded-full border border-white/15 hover:bg-white/10">
                   <PhoneIcon className="size-4" />
-                </a>
-                <a href={waLink(l.whatsapp!)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${l.name}`} className="grid size-10 place-items-center rounded-full border border-white/15 hover:bg-white/10">
+                </a>}
+                {l.whatsapp && <a href={waLink(l.whatsapp)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${l.name}`} className="grid size-10 place-items-center rounded-full border border-white/15 hover:bg-white/10">
                   <MessageCircleIcon className="size-4" />
-                </a>
+                </a>}
               </div>
             </div>
           ))}

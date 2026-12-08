@@ -1,11 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { Fraunces, Geist } from "next/font/google"
 import { ThemeProvider } from "@/components/site/theme-provider"
-import { SiteHeader } from "@/components/site/site-header"
-import { SiteFooter } from "@/components/site/site-footer"
-import { FloatingActions } from "@/components/site/floating-actions"
-import { RevealScript } from "@/components/motion/reveal"
-import { jsonLd, ogImage, organizationJsonLd } from "@/lib/seo"
+import { ogImage } from "@/lib/seo"
 import { keywords, site } from "@/lib/site"
 import "./globals.css"
 
@@ -77,21 +73,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-NG" className={`${sans.variable} ${display.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
-        <RevealScript />
-        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(organizationJsonLd)} />
-        <a
-          href="#main"
-          className="sr-only z-[60] rounded-full bg-gold px-5 py-3 font-bold text-gold-foreground focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
-        >
-          Skip to content
-        </a>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} themes={["light", "dark"]}>
-          <SiteHeader />
-          <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
-            {children}
-          </main>
-          <SiteFooter />
-          <FloatingActions />
+          {children}
         </ThemeProvider>
       </body>
     </html>

@@ -4,8 +4,15 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { ArrowRightIcon, PhoneIcon, WhatsAppIcon, XIcon } from "@/components/site/icons"
-import { leaders, telLink, waLink } from "@/lib/site"
+import { useContacts } from "@/components/site/site-data"
+import { telLink, waLink } from "@/lib/site"
 import { cn } from "@/lib/utils"
+
+/** "Pharm. Kelechukwu Okanya" → "KO" (titles ending in a dot are skipped). */
+function initials(name: string) {
+  const parts = name.split(/s+/).filter((w) => w && !w.endsWith("."))
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase()
+}
 
 const greeting = "Hello, I'm reaching out about the Enugu State Rainbow Movement."
 
@@ -15,6 +22,7 @@ const greeting = "Hello, I'm reaching out about the Enugu State Rainbow Movement
  * step aside while the footer is on screen.
  */
 export function FloatingActions() {
+  const leaders = useContacts()
   const pathname = usePathname()
   const [pastHero, setPastHero] = useState(false)
   const [footerVisible, setFooterVisible] = useState(false)
@@ -83,30 +91,30 @@ export function FloatingActions() {
             </div>
             <ul className="px-5 pb-5">
               {leaders.map((l) => (
-                <li key={l.name} className="flex items-center gap-3 border-t border-white/10 py-3.5">
+                <li key={l.id} className="flex items-center gap-3 border-t border-white/10 py-3.5">
                   <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 font-display text-sm text-gold">
-                    {l.initials}
+                    {initials(l.name)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{l.name}</span>
                     <span className="block text-xs text-white/50">{l.role}</span>
                   </span>
-                  <a
-                    href={telLink(l.phone!)}
+                  {l.phone && <a
+                    href={telLink(l.phone)}
                     aria-label={`Call ${l.name}`}
                     className="grid size-10 place-items-center rounded-full border border-white/15 transition-colors hover:bg-white/10"
                   >
                     <PhoneIcon className="size-4" />
-                  </a>
-                  <a
-                    href={waLink(l.whatsapp!, greeting)}
+                  </a>}
+                  {l.whatsapp && <a
+                    href={waLink(l.whatsapp, greeting)}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`WhatsApp ${l.name}`}
                     className="grid size-10 place-items-center rounded-full bg-[#25D366] text-white transition-transform hover:scale-105"
                   >
                     <WhatsAppIcon className="size-[1.05rem]" />
-                  </a>
+                  </a>}
                 </li>
               ))}
             </ul>

@@ -17,23 +17,58 @@ yarn build && yarn start
 | `/structure` | State executive, Patron, 3 senatorial zones, 17 LGAs |
 | `/news`, `/news/[slug]` | Announcements and events, WhatsApp share |
 | `/join` | 3-step membership form; sends the registration to WhatsApp (no database) |
+| `/admin` | Content dashboard (team members only, no sign-up) |
 
-## Editing content (no design work needed)
+## Content dashboard (CMS)
 
-- **Contacts, leaders, LGAs, parties** → `lib/site.ts`
-- **Mission text, requirements, scorecard criteria, candidates, news posts, events** → `lib/content.ts`
-  - Add a candidate to `candidates` with `status: "profiled" | "interfaced" | "assessed" | "adopted"` and, once assessed, `scores` (0–5 per criterion). They appear on `/candidates` automatically.
-  - Add a news post to `posts`; its page is generated at `/news/<slug>`.
-  - Give an event a `date` (`YYYY-MM-DD`), `location` and `status: "upcoming"` when it's confirmed.
-- Zonal/LGA coordinators currently show "TBA" in `app/structure/page.tsx`.
+Everything on the public site (copy, news, events, candidates, leadership, coordinators, photos) is edited at **`/admin`**.
 
-## Photos
+| Piece | Role |
+| --- | --- |
+| [Convex](https://convex.dev) (`convex/`) | Database, server functions, authorization. Every dashboard query/mutation calls `requireStaff()` (`convex/lib/authz.ts`). |
+| [Better Auth](https://better-auth.com) (`convex/auth.ts`) | Email + password, TOTP two-factor, sessions. Runs inside Convex via `@convex-dev/better-auth`; Next proxies `/api/auth/*`. |
+| [Cloudinary](https://cloudinary.com) (`convex/media.ts`) | Signed direct uploads; delivery with `f_auto,q_auto` and a responsive `srcset` (`lib/cloudinary.ts`, `components/site/cld-img.tsx`). |
 
-Every image on the site is a slot defined in `lib/media.ts` (hero, town hall, field shots, coalition crowd, CTA, leader portraits, page heroes).
-Until a photo is supplied, an on-brand placeholder shows a small label describing what belongs there.
+Public pages read everything through `getSiteContent()` (`lib/cms.ts`, `"use cache"`, tag `cms`). They stay statically prerendered; each save in the dashboard calls a server action that expires the tag, with a 5-minute revalidate as a safety net. Until content is imported, the site falls back to the built-in copy in `lib/content.ts` and `lib/site.ts`.
 
-1. Put images in `public/photos/` (JPG/WebP; landscape heroes ~2400×1500, portraits 4:5 ~1200×1500).
-2. Add `src` to the matching entry, e.g. `hero: { src: "/photos/hero.jpg", alt: "…", label: "…" }`.
+### First-time setup
+
+```bash
+npx convex dev --configure existing        # pick your Convex project; writes .env.local
+npx convex env set SITE_URL http://localhost:3000
+npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
+npx convex env set CLOUDINARY_CLOUD_NAME <cloud>
+npx convex env set CLOUDINARY_API_KEY <key>
+npx convex env set CLOUDINARY_API_SECRET <secret>
+# then add NEXT_PUBLIC_CONVEX_SITE_URL and NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME to .env.local (see .env.example)
+npx convex run staff:addSuperAdmin '{"email":"you@example.com","name":"Your Name"}'   # prints a temporary password (max 3 super admins)
+```
+
+Sign in at `/admin/login` with the temporary password, choose your own, turn on two-factor, then click **Import content** on the dashboard overview. Super admins add the rest of the team from **Team → Add member**; there is no public sign-up.
+
+### Production (Cloudflare)
+
+1. `npx convex deploy`, then set the same Convex env vars on the production deployment (`SITE_URL=https://esrm.com.ng` and a **new** `BETTER_AUTH_SECRET`).
+2. Provide `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` and `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` to the build.
+3. Create the cache resources once: `npx wrangler r2 bucket create rainbow-movement-cache` and `npx wrangler d1 create rainbow-movement-tags`, then paste the D1 id into `wrangler.jsonc`.
+
+### Security model
+
+- **No sign-up.** Better Auth's sign-up endpoint is disabled. Logins are created server-side only when a super admin adds a member (`staff:add`), with a random temporary password shown once. A database hook also refuses any user that isn't being added that way.
+- **Temporary passwords.** A member on a temporary password can do nothing but replace it (enforced in every Convex function), and it stops working after 72 hours if unchanged.
+- **Server-side authorization.** Roles (`superadmin` ×3 max, `admin`, `editor`) live in Convex. Only super admins manage the team, and there is always at least one active super admin; every function re-checks the live session and role. `proxy.ts` only redirects signed-out visitors early.
+- **Brute force.** Per-account lockout (5 failures → 15 min, doubling up to 24 h) plus Better Auth rate limits stored in the database.
+- **Passwords.** 12+ characters, checked against Have I Been Pwned (k-anonymity); TOTP two-factor with backup codes; session list with remote sign-out.
+- **Input.** Every field is type-checked, length-limited and stripped of control/bidi characters. Content renders as text (never HTML) and JSON-LD is escaped.
+- **Uploads.** The Cloudinary secret never leaves Convex. Signatures pin the folder and formats, and every upload is re-verified through the Admin API before it is recorded.
+- **Headers.** CSP, `frame-ancestors 'none'`, HSTS, nosniff, strict referrer and permissions policy; `/admin` is `no-store` and `noindex`.
+- **Audit log.** Every change is recorded with who and when (admins: **Activity log**).
+- **Lost password or authenticator:** a super admin uses **Team → New temporary password**, which wipes the old password and 2FA and issues a new temporary password.
+
+### Built-in structure (code, not CMS)
+
+- Offices, scorecard criteria, LGAs, nav and SEO keywords → `lib/site.ts`, `lib/content.ts`
+- Photo slots → `lib/media.ts` (assign images to them in **Photos**)
 
 ## Theme (60 / 30 / 10, from the logo)
 

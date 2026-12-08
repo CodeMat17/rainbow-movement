@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { keywords as siteKeywords, leaders, site, zones } from "@/lib/site"
+import { keywords as siteKeywords, site, zones } from "@/lib/site"
+import type { SiteContent } from "@/lib/cms-types"
 
 /** Static 1200×630 JPG share card (~58 KB) in public/, used by every page. */
 export const ogImage = {
@@ -61,7 +62,7 @@ export function jsonLd(data: unknown) {
 
 export const organizationId = absoluteUrl("/#organization")
 
-export const organizationJsonLd = {
+export const organizationJsonLd = ({ leaders, settings }: Pick<SiteContent, "leaders" | "settings">) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -72,15 +73,15 @@ export const organizationJsonLd = {
       url: site.url,
       logo: { "@type": "ImageObject", url: absoluteUrl("/icon-512.png"), width: 512, height: 512 },
       image: absoluteUrl(ogImage.url),
-      description: site.description,
-      slogan: site.tagline,
+      description: settings.description,
+      slogan: settings.tagline,
       areaServed: [
         { "@type": "State", name: "Enugu State", containedInPlace: { "@type": "Country", name: "Nigeria" } },
         ...zones.map((z) => ({ "@type": "AdministrativeArea", name: `${z.name} Senatorial District` })),
       ],
       knowsAbout: ["2027 Nigerian general elections", "Enugu State politics", "Candidate assessment", "Voter education"],
       contactPoint: leaders
-        .filter((l) => l.phone)
+        .filter((l) => l.whatsapp)
         .map((l) => ({
           "@type": "ContactPoint",
           contactType: l.role,
@@ -102,4 +103,4 @@ export const organizationJsonLd = {
       publisher: { "@id": organizationId },
     },
   ],
-}
+})

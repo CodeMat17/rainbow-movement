@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next"
-import { posts } from "@/lib/content"
+import { getSiteContent } from "@/lib/cms"
 import { absoluteUrl } from "@/lib/seo"
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const { posts } = await getSiteContent()
   const latest = posts.map((p) => p.date).sort().at(-1)
 
   const pages: { path: string; priority: number; changeFrequency: "weekly" | "monthly" }[] = [

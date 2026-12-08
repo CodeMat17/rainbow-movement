@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import { Reveal } from "@/components/motion/reveal"
-import { elections } from "@/lib/site"
+import { useSiteData } from "@/components/site/site-data"
 import { cn } from "@/lib/utils"
 
 const fmt = new Intl.DateTimeFormat("en-NG", {
@@ -53,6 +53,7 @@ function Unit({ value, label, pad = 2 }: { value: number | null; label: string; 
 }
 
 export function ElectionCountdown() {
+  const { elections } = useSiteData()
   const now = useNow()
   const next = now == null ? elections[0] : elections.find((e) => new Date(e.date).getTime() > now)
   const remaining = now != null && next ? split(new Date(next.date).getTime() - now) : null

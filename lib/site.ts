@@ -4,7 +4,7 @@ export const site = {
   tagline: "Leading the conversation for Ndi Enugu ahead of 2027.",
   description:
     "The Enugu State Rainbow Movement helps Ndi Enugu look past party labels and impositions to choose competent, credible leaders at every level in the 2027 general elections.",
-  url: "https://rainbowmovement.ng",
+  url: "https://esrm.com.ng",
   electionYear: 2027,
   locale: "en_NG",
 } as const
@@ -119,6 +119,9 @@ export const zones: Zone[] = [
 export const allLgas = zones.flatMap((z) => z.lgas).sort()
 
 export const parties = ["APC", "PDP", "LP", "ADC", "NDC", "APGA", "Other party", "Not a party member"] as const
+
+/** Ways a new member can volunteer on the /join form. */
+export const helpOptions = ["Mobilisation", "Media & publicity", "Legal", "Logistics", "Research", "Polling-unit agent"] as const
 
 export function waLink(number: string, text?: string) {
   return `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ""}`
