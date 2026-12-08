@@ -71,6 +71,15 @@ export default async function NewsPage() {
             {rest.map((p) => (
               <StaggerItem key={p.slug}>
                 <Link href={`/news/${p.slug}`} className="group block space-y-3">
+                  <div className="mb-5 overflow-hidden rounded-2xl">
+                    <Photo
+                      id="field2"
+                      image={p.cover}
+                      showLabel={false}
+                      sizes="(min-width:768px) 33vw, 100vw"
+                      className="aspect-[16/10] transition-transform duration-[1.2s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]"
+                    />
+                  </div>
                   <p className="type-kicker text-muted-foreground">
                     {p.category} · {formatDate(p.date)}
                   </p>
