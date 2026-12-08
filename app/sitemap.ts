@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next"
 import { getSiteContent } from "@/lib/cms"
 import { absoluteUrl } from "@/lib/seo"
 
+export const revalidate = 300
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { posts } = await getSiteContent()
   const latest = posts.map((p) => p.date).sort().at(-1)

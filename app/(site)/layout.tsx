@@ -6,6 +6,9 @@ import { RevealScript } from "@/components/motion/reveal"
 import { getSiteContent } from "@/lib/cms"
 import { jsonLd, organizationJsonLd } from "@/lib/seo"
 
+/** Re-render public pages at most every 5 minutes (dashboard saves refresh them sooner). Keep in sync with CMS_REVALIDATE. */
+export const revalidate = 300
+
 export default async function SiteLayout({ children }: LayoutProps<"/">) {
   const content = await getSiteContent()
   return (

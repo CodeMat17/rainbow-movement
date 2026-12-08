@@ -16,8 +16,8 @@ import { Toaster } from "@/components/ui/sonner"
 
 export async function generateStaticParams() {
   const { posts } = await getSiteContent()
-  // Cache Components needs at least one param; new posts render on demand and are then cached.
-  return posts.length ? posts.map((p) => ({ slug: p.slug })) : [{ slug: "welcome" }]
+  // New posts render on demand and are then cached.
+  return posts.map((p) => ({ slug: p.slug }))
 }
 
 export async function generateMetadata({ params }: PageProps<"/news/[slug]">): Promise<Metadata> {
